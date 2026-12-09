@@ -1,0 +1,31 @@
+﻿services:
+  coordinator:
+    build: .
+    ports: ["8000:8000"]
+    volumes: ["farmhand-data:/data"]
+    environment:
+      FARMHAND_HEARTBEAT_TIMEOUT: "10"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      retries: 10
+
+  worker:
+    build: .
+    command: ["python", "-m", "farmhand.worker"]
+    environment:
+      FARMHAND_URL: http://coordinator:8000
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    deploy:
+      replicas: 4
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["metrics"]
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+volumes:
+  farmhand-data:
